@@ -18,6 +18,8 @@ class AkariApp:
         self.root.minsize(700, 620)
         self.results_queue = queue.Queue()
         self.display_board = None
+        self.current_puzzle = None
+        self.generated_size = None
 
         style = ttk.Style(root)
         style.theme_use("clam")
@@ -80,7 +82,18 @@ class AkariApp:
         )
         self.size_box.pack(side="left", padx=6)
 
-        self.solve_button = ttk.Button(controls, text="Solve", command=self.start_solve)
+        self.generate_button = ttk.Button(
+            controls,
+            text="Generate",
+            command=self.generate_puzzle,
+        )
+        self.generate_button.pack(side="left", padx=(10, 0))
+        self.solve_button = ttk.Button(
+            controls,
+            text="Solve",
+            command=self.start_solve,
+            state="disabled",
+        )
         self.solve_button.pack(side="left", padx=(10, 0))
 
         self.status = tk.StringVar(value="Choose an algorithm and puzzle size.")
@@ -162,32 +175,66 @@ class AkariApp:
             messagebox.showerror("Invalid size", "Enter a puzzle size from 2 to 20.")
             return
 
+        if self.current_puzzle is None:
+            messagebox.showinfo("Generate a puzzle", "Click Generate before solving.")
+            return
+        if size != self.generated_size:
+            messagebox.showinfo(
+                "Generate a new puzzle",
+                "The size changed. Click Generate to create a puzzle of this size.",
+            )
+            return
+
         selected = self.algorithm.get()
+        self.generate_button.configure(state="disabled")
         self.solve_button.configure(state="disabled")
-        self.status.set("Generating puzzle and solving...")
+        self.status.set("Solving generated puzzle...")
         self.tabs.select(0)
-        self.display_board = None
-        self.display_label.set("Solving...")
-        self.board_canvas.delete("all")
+        self.display_board = self.current_puzzle.copy()
+        self.display_label.set("Puzzle is being solved...")
+        self.draw_board(self.display_board)
         self.result_summary.set("Solving the selected puzzle...")
         for item in self.results_table.get_children():
             self.results_table.delete(item)
         thread = threading.Thread(
             target=self.solve_puzzle,
-            args=(size, selected),
+            args=(self.current_puzzle.copy(), selected),
             daemon=True,
         )
         thread.start()
         self.root.after(100, self.check_result)
 
-    def solve_puzzle(self, size, selected):
+    def generate_puzzle(self):
         try:
+            size = int(self.size.get())
+            if not 2 <= size <= 20:
+                raise ValueError
             puzzle = AkariBoard.generate(
                 rows=size,
                 black_ratio=0.2,
                 clue_ratio=0.6,
-                seed=42,
             )
+        except (ValueError, tk.TclError):
+            messagebox.showerror("Invalid size", "Enter a puzzle size from 2 to 20.")
+            return
+        except Exception as error:
+            messagebox.showerror("Generator error", str(error))
+            return
+
+        self.current_puzzle = puzzle
+        self.generated_size = size
+        self.display_board = puzzle.copy()
+        self.display_label.set("New puzzle generated. Ready to solve.")
+        self.status.set(f"Generated a {size}x{size} puzzle.")
+        self.solve_button.configure(state="normal")
+        self.result_summary.set("Solve the generated puzzle to see results.")
+        for item in self.results_table.get_children():
+            self.results_table.delete(item)
+        self.draw_board(self.display_board)
+        self.tabs.select(0)
+
+    def solve_puzzle(self, puzzle, selected):
+        try:
             algorithms = {
                 "Backtracking": ["backtracking"],
                 "Genetic Algorithm": ["ga"],
@@ -202,15 +249,15 @@ class AkariApp:
                     solver = BacktrackingSolver()
                 elif name == "ga":
                     solver = GeneticAlgorithmSolver(
-                        population_size=50,
-                        max_generations=200,
+                        population_size=100,
+                        max_generations=500,
                         seed=42,
                     )
                 else:
                     solver = MemeticAlgorithmSolver(
-                        population_size=50,
-                        max_generations=200,
-                        local_search_steps=3,
+                        population_size=100,
+                        max_generations=500,
+                        local_search_steps=10,
                         seed=42,
                     )
 
@@ -263,7 +310,10 @@ class AkariApp:
             self.root.after(100, self.check_result)
             return
 
-        self.solve_button.configure(state="normal")
+        self.generate_button.configure(state="normal")
+        self.solve_button.configure(
+            state="normal" if self.current_puzzle is not None else "disabled"
+        )
         if succeeded:
             self.status.set("Finished.")
             summaries, display = result
