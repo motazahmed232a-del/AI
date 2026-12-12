@@ -1,6 +1,4 @@
-import csv
 from collections import defaultdict
-from pathlib import Path
 from time import perf_counter
 
 from akari_board import AkariBoard
@@ -132,19 +130,6 @@ def run_experiments(sizes, runs, base_seed, population_size,
     return records, curves
 
 
-def save_results(records, output_path: Path) -> None:
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    fields = [
-        "size", "run", "puzzle_seed", "algorithm", "solved", "fitness",
-        "runtime_seconds", "generations", "nodes", "backtracks",
-        "local_search_moves",
-    ]
-    with output_path.open("w", newline="", encoding="utf-8") as stream:
-        writer = csv.DictWriter(stream, fieldnames=fields)
-        writer.writeheader()
-        writer.writerows(records)
-
-
 def print_summary(records) -> None:
     groups = defaultdict(list)
     for record in records:
@@ -173,11 +158,9 @@ def main() -> int:
     sizes = [int(value) for value in sizes_text.split()] if sizes_text else [5, 8, 10]
     runs = read_int("Runs per board size", 3)
     seed = read_int("Starting puzzle seed", 42)
-    population = read_int("Population size", 50)
-    generations = read_int("Maximum generations", 200)
-    local_search_steps = read_int("Local search moves per generation", 3)
-    output_text = input("CSV output path (default results/results.csv): ").strip()
-    output = Path(output_text) if output_text else Path("results") / "results.csv"
+    population = read_int("Population size", 100)
+    generations = read_int("Maximum generations per restart", 500)
+    local_search_steps = read_int("Local search moves per generation", 10)
 
     if runs < 1 or population < 3 or generations < 0:
         raise ValueError("runs must be positive, population at least 3, and generations nonnegative")
@@ -192,9 +175,7 @@ def main() -> int:
         max_generations=generations,
         local_search_steps=local_search_steps,
     )
-    save_results(records, output)
     print_summary(records)
-    print(f"\nDetailed results saved to {output}")
     return 0
 
 
