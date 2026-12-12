@@ -14,7 +14,7 @@ Text format (for from_strings):  '.' white | '#' black | '0'-'4' numbered black
 """
 from __future__ import annotations
 
-from typing import Dict, Iterable, List, Set, Tuple
+from typing import Dict, Iterable, List, Optional, Set, Tuple
 
 WHITE, BLACK = -2, -1
 Cell = Tuple[int, int]
@@ -48,6 +48,20 @@ class AkariBoard:
                 raise ValueError(f"invalid puzzle character: {invalid!r}")
             rows.append([conv[ch] for ch in text])
         return cls(rows)
+
+    @classmethod
+    def generate(cls, rows: int, cols: Optional[int] = None,
+                 black_ratio: float = 0.2, clue_ratio: float = 0.6,
+                 seed: Optional[int] = None) -> "AkariBoard":
+        from generate_boards import generate_akari_board
+
+        return generate_akari_board(
+            rows=rows,
+            cols=cols,
+            black_ratio=black_ratio,
+            clue_ratio=clue_ratio,
+            seed=seed,
+        )
 
     def _precompute(self) -> None:
         R, C = self.rows, self.cols
@@ -154,6 +168,36 @@ class AkariBoard:
     def toggle_bulb(self, cell: Cell) -> None:
         if not self.remove_bulb(cell):
             self.place_bulb(cell)
+
+    def can_place(self, cell: Cell) -> bool:
+        if cell not in self.index or cell in self.bulbs:
+            return False
+        if self.seg_bulbs[self.row_seg[cell]] > 0:
+            return False
+        if self.seg_bulbs[self.col_seg[cell]] > 0:
+            return False
+        for numbered_cell in self.touching[cell]:
+            if self.adjacent_bulbs(numbered_cell) >= self.numbered[numbered_cell]:
+                return False
+        return True
+
+    def is_dead_end(self) -> bool:
+        for numbered_cell, required in self.numbered.items():
+            placed = self.adjacent_bulbs(numbered_cell)
+            if placed > required:
+                return True
+            possible = sum(
+                1 for cell in self.adj_white[numbered_cell]
+                if self.can_place(cell)
+            )
+            if placed + possible < required:
+                return True
+
+        for cell in self.unlit_cells():
+            if not any(self.can_place(position) for position in self.coverage[cell]):
+                return True
+
+        return False
 
     def set_bulbs(self, cells: Iterable[Cell]) -> None:
         cells = list(cells)
