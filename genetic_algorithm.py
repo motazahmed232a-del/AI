@@ -1,3 +1,14 @@
+"""Memetic algorithm for Akari (Light Up).
+
+The solver reuses the GA's binary chromosome, fitness function, selection,
+crossover, mutation, and elitism. Each generation, it then applies a
+deterministic best-improvement local search to that generation's best layout.
+"""
+
+
+
+
+
 import random
 from typing import List, Optional, Tuple
 
