@@ -18,21 +18,39 @@ def generate_akari_board(rows: int, cols: Optional[int] = None,
         raise ValueError("clue_ratio must be between 0 and 1")
 
     rng = random.Random(seed)
+    grid = [[WHITE for _ in range(cols)] for _ in range(rows)]
     bulbs: Set[Cell] = set()
-    if rows <= cols:
+    fixed_black = 0
+
+    if rows == cols and rows >= 3:
+        middle = rows // 2
+        grid[middle][middle] = -1
+        fixed_black = 1
+        bulbs.update({
+            (middle - 1, middle),
+            (middle + 1, middle),
+            (middle, middle - 1),
+            (middle, middle + 1),
+        })
+        other_rows = [row for row in range(rows)
+                      if row not in (middle - 1, middle, middle + 1)]
+        other_cols = [col for col in range(cols)
+                      if col not in (middle - 1, middle, middle + 1)]
+        for row, col in zip(other_rows, rng.sample(other_cols, len(other_cols))):
+            bulbs.add((row, col))
+    elif rows <= cols:
         for row, col in enumerate(rng.sample(range(cols), rows)):
             bulbs.add((row, col))
     else:
         for col, row in enumerate(rng.sample(range(rows), cols)):
             bulbs.add((row, col))
 
-    grid = [[WHITE for _ in range(cols)] for _ in range(rows)]
     target_black = round(rows * cols * black_ratio)
     candidates = [
         (row, col)
         for row in range(rows)
         for col in range(cols)
-        if (row, col) not in bulbs
+        if (row, col) not in bulbs and grid[row][col] == WHITE
     ]
     rng.shuffle(candidates)
 
@@ -58,7 +76,7 @@ def generate_akari_board(rows: int, cols: Optional[int] = None,
                     return False
         return True
 
-    black_count = 0
+    black_count = fixed_black
     for row, col in candidates:
         if black_count >= target_black:
             break
