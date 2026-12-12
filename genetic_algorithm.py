@@ -29,6 +29,7 @@ class GeneticAlgorithmSolver:
                 tournament_size: int = 3,
                 elite_count: int = 2,
                 bulb_probability: float = 0.2,
+                restarts: int = 3,
                 seed: Optional[int] = None):
 
         self.population_size = population_size
@@ -38,6 +39,7 @@ class GeneticAlgorithmSolver:
         self.tournament_size = tournament_size
         self.elite_count = elite_count
         self.bulb_probability = bulb_probability
+        self.restarts = restarts
         self.rng = random.Random(seed)
         self.best_chromosome = None
         self.best_fitness = None
@@ -58,6 +60,27 @@ class GeneticAlgorithmSolver:
     def initial_population(self, length: int) -> List[Chromosome]:
         return [self.create_chromosome(length)
                 for _ in range(self.population_size)]
+
+    def initial_population_for_board(self, board: AkariBoard) -> List[Chromosome]:
+        population = self.initial_population(len(board.white_cells))
+        clues = sorted(
+            board.numbered.items(),
+            key=lambda item: len(board.adj_white[item[0]]),
+        )
+        for chromosome in population[::2]:
+            for numbered_cell, required in clues:
+                indices = [board.index[cell] for cell in board.adj_white[numbered_cell]]
+                selected = [index for index in indices if chromosome[index] == 1]
+                if len(selected) > required:
+                    self.rng.shuffle(selected)
+                    for index in selected[:len(selected) - required]:
+                        chromosome[index] = 0
+                elif len(selected) < required:
+                    available = [index for index in indices if chromosome[index] == 0]
+                    self.rng.shuffle(available)
+                    for index in available[:required - len(selected)]:
+                        chromosome[index] = 1
+        return population
 
     
     def fitness(self, board: AkariBoard, chromosome: Chromosome) -> int:
@@ -134,52 +157,54 @@ class GeneticAlgorithmSolver:
 
     def solve(self, board: AkariBoard) -> Chromosome:
 
+        if self.population_size < 1:
+            raise ValueError("population_size must be at least 1")
+        if not 1 <= self.tournament_size <= self.population_size:
+            raise ValueError("tournament_size must be between 1 and population_size")
+        if not 0 <= self.elite_count <= self.population_size:
+            raise ValueError("elite_count must be between 0 and population_size")
+        if self.max_generations < 0:
+            raise ValueError("max_generations cannot be negative")
+        if self.restarts < 1:
+            raise ValueError("restarts must be at least 1")
+
         self.best_chromosome = None
         self.best_fitness = None
         self.best_generation = None
         self.generations_run = 0
         self.history = []
 
-        population = self.initial_population(len(board.white_cells))
+        generations_per_restart = self.max_generations + 1
+        for restart in range(self.restarts):
+            population = self.initial_population_for_board(board)
+            for generation in range(generations_per_restart):
+                total_generation = restart * generations_per_restart + generation
+                scores = [self.fitness(board, chromosome) for chromosome in population]
+                best_index = min(range(len(scores)), key=scores.__getitem__)
+                generation_best = scores[best_index]
 
-        for generation in range(self.max_generations + 1):
+                if self.best_fitness is None or generation_best < self.best_fitness:
+                    self.best_fitness = generation_best
+                    self.best_chromosome = population[best_index][:]
+                    self.best_generation = total_generation
 
-            scores = [
-                self.fitness(board, chromosome)
-                for chromosome in population
-            ]
+                self.history.append({
+                    "generation": total_generation,
+                    "restart": restart + 1,
+                    "best_fitness": generation_best,
+                    "average_fitness": sum(scores) / len(scores),
+                    "best_so_far": self.best_fitness,
+                })
+                self.generations_run = total_generation
 
-            best_index = min(
-                range(len(scores)),
-                key=lambda i: scores[i]
-            )
-
-            generation_best = scores[best_index]
-
-            if (
-                self.best_fitness is None
-                or generation_best < self.best_fitness
-            ):
-                self.best_fitness = generation_best
-                self.best_chromosome = population[best_index][:]
-                self.best_generation = generation
-
-            self.history.append({
-                "generation": generation,
-                "best_fitness": generation_best,
-                "average_fitness": sum(scores) / len(scores),
-                "best_so_far": self.best_fitness
-            })
-
-            self.generations_run = generation
+                if self.best_fitness == 0:
+                    break
+                if generation == self.max_generations:
+                    break
+                population = self.next_generation(population, scores)
 
             if self.best_fitness == 0:
                 break
-
-            if generation == self.max_generations:
-                break
-
-            population = self.next_generation(population, scores)
 
         self.apply_chromosome(board, self.best_chromosome)
 
