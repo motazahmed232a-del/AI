@@ -155,7 +155,7 @@ class GeneticAlgorithmSolver:
 
         return new_population
 
-    def solve(self, board: AkariBoard) -> Chromosome:
+    def solve(self, board: AkariBoard, progress_callback=None) -> Chromosome:
 
         if self.population_size < 1:
             raise ValueError("population_size must be at least 1")
@@ -196,6 +196,16 @@ class GeneticAlgorithmSolver:
                     "best_so_far": self.best_fitness,
                 })
                 self.generations_run = total_generation
+                if progress_callback is not None:
+                    preview = board.copy()
+                    self.apply_chromosome(preview, self.best_chromosome)
+                    progress_callback({"phase": "generation", "board": preview,
+                                       "generation": total_generation + 1,
+                                       "max_generations": generations_per_restart * self.restarts,
+                                       "restart": restart + 1,
+                                       "best_fitness": self.best_fitness,
+                                       "average_fitness": sum(scores) / len(scores),
+                                       "best_so_far": self.best_fitness})
 
                 if self.best_fitness == 0:
                     break
