@@ -29,7 +29,7 @@ except ImportError:
     MATPLOTLIB_AVAILABLE = False
 
 
-# ------------------------------- visual theme -------------------------------
+
 BG = "#0B1220"
 PANEL = "#111C2E"
 PANEL_2 = "#17243A"
@@ -94,7 +94,7 @@ class AkariApp(ctk.CTk):
         self.generate_puzzle()
         self.after(100, self._poll_events)
 
-    # -------------------------------- shell ---------------------------------
+
     def _build_shell(self):
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=1)
@@ -146,7 +146,7 @@ class AkariApp(ctk.CTk):
         if page == "results":
             self.refresh_results_page()
 
-    # ------------------------------ solver page ------------------------------
+
     def _build_solver_page(self):
         page = self.solver_page
         page.grid_columnconfigure(0, weight=1)
@@ -255,7 +255,7 @@ class AkariApp(ctk.CTk):
         selected = self.algorithm_var.get()
         self.settings_btn.configure(state="normal" if selected in ("Genetic Algorithm", "Memetic Algorithm", "All (Compare)") else "disabled")
 
-    # ------------------------------- settings --------------------------------
+
     def open_settings(self):
         win = ctk.CTkToplevel(self)
         win.title("Algorithm Parameters")
@@ -289,7 +289,7 @@ class AkariApp(ctk.CTk):
         ]
         self.param_entries = {}
 
-        # The scrollable form keeps every parameter reachable on smaller screens.
+
         form = ctk.CTkScrollableFrame(
             win, fg_color=PANEL, corner_radius=13,
             scrollbar_button_color=BORDER,
@@ -309,7 +309,7 @@ class AkariApp(ctk.CTk):
             entry.insert(0, default)
             self.param_entries[key] = entry
 
-        # Fixed footer: action buttons remain visible while the form scrolls.
+
         footer = ctk.CTkFrame(win, fg_color="transparent")
         footer.pack(fill="x", padx=20, pady=(0, 18))
         ctk.CTkButton(
@@ -359,7 +359,7 @@ class AkariApp(ctk.CTk):
     def _read_parameters(self):
         return dict(self.parameters)
 
-    # ----------------------------- puzzle display ----------------------------
+
     def generate_puzzle(self):
         if self.busy:
             return
@@ -398,8 +398,8 @@ class AkariApp(ctk.CTk):
                 x2, y2 = x1 + cell - 2, y1 + cell - 2
                 value = board.grid[r][c]
                 coord = (r, c)
-                # Draw the solved state explicitly: bulbs take priority over
-                # illumination, and illuminated white cells use a contrasting fill.
+
+
                 is_black = value == -1
                 is_numbered = value >= 0
                 is_bulb = coord in board.bulbs
@@ -418,8 +418,8 @@ class AkariApp(ctk.CTk):
                 if is_numbered:
                     canvas.create_text(cx, cy, text=str(value), fill="#FFFFFF", font=("Segoe UI", max(9, int(cell * .34)), "bold"))
                 elif is_bulb:
-                    # Use native canvas shapes instead of a font glyph so the
-                    # bulb is visible on Windows regardless of installed fonts.
+
+
                     radius = max(4, cell * 0.16)
                     canvas.create_oval(cx-radius, cy-radius, cx+radius, cy+radius,
                                        fill="#FFF9E8", outline="#8A5A00", width=2)
@@ -440,7 +440,7 @@ class AkariApp(ctk.CTk):
         self.metric_status.configure(text=str(solved))
         self.metric_bulbs.configure(text=str(bulbs))
 
-    # ------------------------------- solve flow ------------------------------
+
     def start_solving(self):
         if self.busy:
             return
@@ -494,8 +494,8 @@ class AkariApp(ctk.CTk):
                 def report_live(data, algorithm_name=name, algorithm_index=index, total=len(names)):
                     if cancel_event.is_set():
                         raise _StopRequested()
-                    # Keep the UI responsive without flooding its event queue
-                    # during deep recursive searches.
+
+
                     now = perf_counter()
                     if algorithm_name == "Backtracking" and now - last_live_emit[0] < 0.05:
                         return
@@ -647,8 +647,8 @@ class AkariApp(ctk.CTk):
             return
         order = ["Backtracking", "Genetic Algorithm", "Memetic Algorithm"]
         primary = next((self.results[n] for n in order if n in self.results), next(iter(self.results.values())))
-        # Keep the displayed board in sync with the selected solver result.
-        # This makes the final bulb/light state the board's active state too.
+
+
         self.current_puzzle = primary.board.copy()
         self.draw_board(self.current_puzzle)
         lines = [f"{name.upper()}" for name in self.results]
@@ -662,7 +662,7 @@ class AkariApp(ctk.CTk):
         self._set_details("\n".join(lines))
         self._set_metric_values(primary.fitness, f"{primary.runtime:.3f}s", "Yes" if primary.solved else "No", len(primary.board.bulbs))
 
-    # ----------------------------- results page ------------------------------
+
     def _build_results_page(self):
         page = self.results_page
         page.grid_columnconfigure(0, weight=1)
@@ -772,7 +772,7 @@ class AkariApp(ctk.CTk):
 
 
     def destroy(self):
-        # The solver thread is daemonized and only posts results to the queue.
+
         super().destroy()
 
 
