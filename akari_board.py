@@ -22,7 +22,7 @@ _DIRS = ((-1, 0), (1, 0), (0, -1), (0, 1))
 
 
 class AkariBoard:
-    # ------------------------------------------------------------------ setup
+
     def __init__(self, grid: List[List[int]]):
         if not grid or not grid[0] or any(len(row) != len(grid[0]) for row in grid):
             raise ValueError("grid must be a non-empty rectangle")
@@ -69,8 +69,8 @@ class AkariBoard:
                                         if self.grid[r][c] == WHITE]
         self.index: Dict[Cell, int] = {cell: i for i, cell in enumerate(self.white_cells)}
 
-        # Row / column segments (maximal runs of white cells between black cells).
-        # A bulb lights exactly its row segment + column segment.
+
+
         self.row_seg: Dict[Cell, int] = {}
         self.col_seg: Dict[Cell, int] = {}
         self.segments: List[List[Cell]] = []
@@ -95,14 +95,14 @@ class AkariBoard:
                     self.segments.append(run)
                     run = []
 
-        # coverage[cell] = every cell a bulb on `cell` would light (incl. itself)
+
         self.coverage: Dict[Cell, Tuple[Cell, ...]] = {}
         for cell in self.white_cells:
             seen = dict.fromkeys(self.segments[self.row_seg[cell]] +
                                  self.segments[self.col_seg[cell]])
             self.coverage[cell] = tuple(seen)
 
-        # numbered black cells and their white neighbours
+
         self.numbered: Dict[Cell, int] = {}
         self.adj_white: Dict[Cell, Tuple[Cell, ...]] = {}
         for r in range(R):
@@ -113,13 +113,13 @@ class AkariBoard:
                         (r + dr, c + dc) for dr, dc in _DIRS
                         if 0 <= r + dr < R and 0 <= c + dc < C
                         and self.grid[r + dr][c + dc] == WHITE)
-        # white cell -> numbered cells touching it
+
         self.touching: Dict[Cell, List[Cell]] = {cell: [] for cell in self.white_cells}
         for nc, ws in self.adj_white.items():
             for w in ws:
                 self.touching[w].append(nc)
 
-    # ------------------------------------------------------------ cell queries
+
     def cell_type(self, r: int, c: int) -> str:
         v = self.grid[r][c]
         return "white" if v == WHITE else "black" if v == BLACK else f"numbered({v})"
@@ -127,7 +127,7 @@ class AkariBoard:
     def is_white(self, cell: Cell) -> bool:
         return cell in self.index
 
-    # --------------------------------------------------- state (bulbs & light)
+
     def reset(self) -> None:
         self.bulbs: Set[Cell] = set()
         self.light: Dict[Cell, int] = {cell: 0 for cell in self.white_cells}
@@ -208,7 +208,7 @@ class AkariBoard:
         for cell in cells:
             self.place_bulb(cell)
 
-    # ------------------------------------------------------------ light status
+
     def is_lit(self, cell: Cell) -> bool:
         return self.light.get(cell, 0) > 0
 
@@ -218,7 +218,7 @@ class AkariBoard:
     def lit_cells(self) -> List[Cell]:
         return [c for c in self.white_cells if self.light[c] > 0]
 
-    # ------------------------------------------------------ bulb-vs-bulb rule
+
     def bulb_conflict_pairs(self) -> int:
         """Number of bulb pairs that see each other (0 required)."""
         return sum(k * (k - 1) // 2 for k in self.seg_bulbs)
@@ -227,7 +227,7 @@ class AkariBoard:
         """Bulbs that are lit by another bulb."""
         return [b for b in self.bulbs if self.light[b] > 1]
 
-    # ------------------------------------------------- numbered-cell checking
+
     def adjacent_bulbs(self, num_cell: Cell) -> int:
         return sum(1 for w in self.adj_white[num_cell] if w in self.bulbs)
 
@@ -243,7 +243,7 @@ class AkariBoard:
     def violated_numbered_cells(self) -> List[Cell]:
         return [nc for nc, n in self.numbered.items() if self.adjacent_bulbs(nc) != n]
 
-    # ---------------------------------------------------------------- verdicts
+
     def fitness_terms(self) -> Dict[str, int]:
         """Raw penalty terms for GA/MA fitness (all 0 <=> solved)."""
         over, under = self.number_violations()
@@ -262,7 +262,7 @@ class AkariBoard:
         t = self.fitness_terms()
         return t["unlit"] == t["conflicts"] == t["num_over"] == t["num_under"] == 0
 
-    # ----------------------------------------------------------------- output
+
     def render(self) -> str:
         out = []
         for r in range(self.rows):
