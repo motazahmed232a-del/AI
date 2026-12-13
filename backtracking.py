@@ -8,7 +8,7 @@ This solver uses the Board Representation and Game Logic
 implemented in akari_board.py.
 """
 
-from typing import Optional, Dict, Tuple
+from typing import Optional, Dict, Tuple, Callable, Any
 from akari_board import AkariBoard
 
 
@@ -22,6 +22,7 @@ class BacktrackingSolver:
         self.backtracks = 0
         self.bulbs_tried = 0
         self.solution_found = False
+        self.progress_callback = None
 
     def reset_stats(self):
         """Reset search statistics."""
@@ -73,6 +74,12 @@ class BacktrackingSolver:
         """
 
         self.nodes_explored += 1
+        if self.progress_callback is not None:
+            self.progress_callback({"phase": "search", "board": board.copy(),
+                                    "nodes": self.nodes_explored,
+                                    "backtracks": self.backtracks,
+                                    "bulbs_tried": self.bulbs_tried,
+                                    "depth": len(board.bulbs)})
 
         # ---------------------------------
         # 1. Check if the puzzle is solved.
@@ -129,6 +136,12 @@ class BacktrackingSolver:
             # ---------------------------------
 
             board.place_bulb(position)
+            if self.progress_callback is not None:
+                self.progress_callback({"phase": "place", "board": board.copy(),
+                                        "nodes": self.nodes_explored,
+                                        "backtracks": self.backtracks,
+                                        "bulbs_tried": self.bulbs_tried,
+                                        "depth": len(board.bulbs)})
 
             # ---------------------------------
             # 6. Recursive call.
@@ -142,13 +155,18 @@ class BacktrackingSolver:
             # ---------------------------------
 
             board.remove_bulb(position)
-
             self.backtracks += 1
+            if self.progress_callback is not None:
+                self.progress_callback({"phase": "backtrack", "board": board.copy(),
+                                        "nodes": self.nodes_explored,
+                                        "backtracks": self.backtracks,
+                                        "bulbs_tried": self.bulbs_tried,
+                                        "depth": len(board.bulbs)})
 
         # All possible choices have failed.
         return False
 
-    def solve(self, board: AkariBoard) -> bool:
+    def solve(self, board: AkariBoard, progress_callback=None) -> bool:
         """
         Solve an Akari puzzle.
 
@@ -157,6 +175,7 @@ class BacktrackingSolver:
         """
 
         self.reset_stats()
+        self.progress_callback = progress_callback
 
         # Work on a separate copy of the board.
         working_board = board.copy()
@@ -172,6 +191,7 @@ class BacktrackingSolver:
             board.set_bulbs(working_board.bulbs)
 
         self.solution_found = result
+        self.progress_callback = None
 
         return result
 
